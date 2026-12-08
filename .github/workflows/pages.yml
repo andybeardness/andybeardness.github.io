@@ -1,0 +1,60 @@
+# Сборка портфолио из site/ и выкладка на GitHub Pages.
+# Старые страницы проектов (mathix/, korobochka/, formular/) кладутся рядом со сборкой как есть: их адреса прописаны в сторах.
+# Работает, когда в настройках Pages источник – GitHub Actions. Пока источник – ветка release, сайт отдаётся из корня ветки.
+name: Pages
+
+on:
+  push:
+    branches: [release]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - name: Старые страницы проектов рядом со сборкой
+        working-directory: .
+        run: |
+          for dir in */; do
+            name="${dir%/}"
+            case "$name" in site|.github) continue ;; esac
+            if [ -e "site/build/$name" ]; then echo "Папка $name уже есть в сборке" >&2; exit 1; fi
+            cp -R "$name" "site/build/$name"
+          done
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
