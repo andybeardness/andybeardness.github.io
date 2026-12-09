@@ -1,6 +1,6 @@
 # Сборка портфолио из site/ и выкладка на GitHub Pages.
 # Старые страницы проектов (mathix/, korobochka/, formular/) кладутся рядом со сборкой как есть: их адреса прописаны в сторах.
-# Работает, когда в настройках Pages источник – GitHub Actions. Пока источник – ветка release, сайт отдаётся из корня ветки.
+# Источник Pages в настройках репозитория – GitHub Actions.
 name: Pages
 
 on:
@@ -23,6 +23,8 @@ jobs:
         working-directory: site
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -41,12 +43,13 @@ jobs:
             if [ -e "site/build/$name" ]; then echo "Папка $name уже есть в сборке" >&2; exit 1; fi
             cp -R "$name" "site/build/$name"
           done
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site/build
 
   deploy:
+    # Прод – только из release, ручной запуск с другой ветки не выкладывает
+    if: github.ref == 'refs/heads/release'
     needs: build
     runs-on: ubuntu-latest
     permissions:
